@@ -70,7 +70,7 @@ jobs:
   build:
     needs: prepare
     if: needs.prepare.outputs.needed == 'true'
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       UPSTREAM_SHA: ${{ needs.prepare.outputs.upstream }}
@@ -128,13 +128,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build the ARM64 APK
         id: apk
+        timeout-minutes: 28
         working-directory: candidate
         run: |
           set -euo pipefail
           version=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           name="$version-focus"
-          flutter build apk --release --target-platform android-arm64 --split-per-abi --android-project-arg dev=1 --no-pub \
+          flutter --verbose build apk --release --target-platform android-arm64 --split-per-abi --android-project-arg dev=1 --no-pub \
             --build-name="$name" --build-number="$BUILD_NUMBER" \
             --dart-define="pili.name=$name" --dart-define="pili.code=$BUILD_NUMBER" \
             --dart-define="pili.hash=$FOCUS_SHA" --dart-define="pili.time=$(date +%s)"
