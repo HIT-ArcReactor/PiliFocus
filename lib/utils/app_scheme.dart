@@ -18,6 +18,7 @@ import 'package:PiliPlus/pages/live/view.dart';
 import 'package:PiliPlus/pages/rank/view.dart';
 import 'package:PiliPlus/pages/subscription_detail/view.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
@@ -209,6 +210,10 @@ abstract final class PiliScheme {
           case 'opus':
             bool hasMatch = _onPushDynDetail(uri, off);
             return hasMatch;
+          case 'search' || 'stardust-search'
+              when FocusSchedule.current.hidesVideoSearch:
+            SmartDialog.showToast('专注期间无法打开视频搜索');
+            return true;
           case 'search':
             final keyword = uri.queryParameters['keyword'];
             if (keyword != null) {
@@ -570,6 +575,10 @@ abstract final class PiliScheme {
       launchURL();
       return false;
     } else if (host.contains(bilibili_search)) {
+      if (FocusSchedule.current.hidesVideoSearch) {
+        SmartDialog.showToast('专注期间无法打开视频搜索');
+        return true;
+      }
       String? keyword = uri.queryParameters['keyword'];
       if (keyword != null) {
         PageUtils.toDupNamed(
@@ -879,6 +888,11 @@ abstract final class PiliScheme {
     bool off,
     Map? parameters,
   ) {
+    if (FocusSchedule.current.hidesVideoSearch &&
+        Uri.tryParse(url)?.host.contains(bilibili_search) == true) {
+      SmartDialog.showToast('专注期间无法打开视频搜索');
+      return;
+    }
     PageUtils.toDupNamed(
       '/webview',
       parameters: {

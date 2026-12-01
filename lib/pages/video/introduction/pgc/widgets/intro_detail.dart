@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/pgc_review/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,6 +110,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
   }
 
   Widget _buildInfo(ThemeData theme) {
+    final hidesVideoSearch = FocusSchedule.current.hidesVideoSearch;
     final TextStyle smallTitle = TextStyle(
       fontSize: 12,
       color: theme.colorScheme.onSurface,
@@ -197,10 +199,12 @@ class _IntroDetailState extends State<PgcIntroPanel>
                   (item) => SearchText(
                     fontSize: 13,
                     text: item.tagName!,
-                    onTap: (tagName) => Get.toNamed(
-                      '/searchResult',
-                      parameters: {'keyword': tagName},
-                    ),
+                    onTap: hidesVideoSearch
+                        ? null
+                        : (tagName) => Get.toNamed(
+                            '/searchResult',
+                            parameters: {'keyword': tagName},
+                          ),
                     onLongPress: Utils.copyText,
                   ),
                 )

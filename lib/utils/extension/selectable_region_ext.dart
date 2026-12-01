@@ -1,5 +1,6 @@
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ extension SelectableRegionStateExt on SelectableRegionState {
   }) {
     if (isUncollapsed) {
       final isScheme = selectedText?.startsWith(_schemeRegex) == true;
+      if (!isScheme && FocusSchedule.current.hidesVideoSearch) return;
       buttonItems.insertOrAdd(
         index,
         ContextMenuButtonItem(

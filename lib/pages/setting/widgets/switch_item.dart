@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -40,6 +41,10 @@ class SetSwitchItem extends StatefulWidget {
 class _SetSwitchItemState extends State<SetSwitchItem> {
   late bool val;
 
+  bool get _isFocusLocked =>
+      widget.setKey == SettingBoxKey.showRelatedVideo &&
+      FocusSchedule.current.isActive;
+
   void _setVal() {
     val = GStorage.setting.get(widget.setKey, defaultValue: widget.defaultVal);
   }
@@ -59,6 +64,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
   }
 
   Future<void> switchChange([bool? value]) async {
+    if (_isFocusLocked) return;
     val = value ?? !val;
 
     if (val && widget.setKey == SettingBoxKey.badCertificateCallback) {
@@ -80,6 +86,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isFocusLocked = _isFocusLocked;
     final titleStyle =
         widget.titleStyle ??
         theme.textTheme.titleMedium!.copyWith(
@@ -95,17 +102,23 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       scale: 0.8,
       alignment: .centerRight,
       child: Switch(
-        value: val,
-        onChanged: switchChange,
+        value: !isFocusLocked && val,
+        onChanged: isFocusLocked ? null : switchChange,
       ),
     );
 
     Widget child(Widget? trailing) => ListTile(
       contentPadding: widget.contentPadding,
-      enabled: widget.onTap == null ? true : val,
-      onTap: widget.onTap == null ? switchChange : () => widget.onTap!(context),
+      enabled: !isFocusLocked && (widget.onTap == null || val),
+      onTap: isFocusLocked
+          ? null
+          : widget.onTap == null
+          ? switchChange
+          : () => widget.onTap!(context),
       title: Text(widget.title, style: titleStyle),
-      subtitle: widget.subtitle != null
+      subtitle: isFocusLocked
+          ? const Text('专注期间已关闭')
+          : widget.subtitle != null
           ? Text(widget.subtitle!, style: subTitleStyle)
           : null,
       leading: widget.leading,

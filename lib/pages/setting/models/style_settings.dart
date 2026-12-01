@@ -32,6 +32,7 @@ import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -345,19 +346,23 @@ List<SettingsModel> get styleSettings => [
     subtitle: '删除或调换首页标签页',
     leading: const Icon(Icons.toc_outlined),
   ),
-  NormalModel(
-    onTap: (context, setState) => Get.toNamed(
-      '/barSetting',
-      arguments: {
-        'key': SettingBoxKey.navBarSort,
-        'defaultBars': NavigationBarType.values,
-        'title': 'Navbar',
+  if (!FocusSchedule.current.isActive)
+    NormalModel(
+      onTap: (context, setState) {
+        if (FocusSchedule.current.isActive) return;
+        Get.toNamed(
+          '/barSetting',
+          arguments: {
+            'key': SettingBoxKey.navBarSort,
+            'defaultBars': NavigationBarType.values,
+            'title': 'Navbar',
+          },
+        );
       },
+      title: 'Navbar编辑',
+      subtitle: '删除或调换Navbar',
+      leading: const Icon(Icons.toc_outlined),
     ),
-    title: 'Navbar编辑',
-    subtitle: '删除或调换Navbar',
-    leading: const Icon(Icons.toc_outlined),
-  ),
   SwitchModel(
     title: '返回时直接退出',
     subtitle: '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',

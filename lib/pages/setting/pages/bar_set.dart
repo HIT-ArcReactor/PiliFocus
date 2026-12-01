@@ -2,7 +2,9 @@ import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/reorder_mixin.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +21,9 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
   late final String title;
   late final List<Pair<EnumWithLabel, bool>> list;
   late EdgeInsets padding;
+
+  bool get _isLocked =>
+      key == SettingBoxKey.navBarSort && FocusSchedule.current.isActive;
 
   @override
   void initState() {
@@ -48,6 +53,7 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
   }
 
   void saveEdit() {
+    if (_isLocked) return;
     GStorage.setting.put(
       key,
       list.where((e) => e.second).map((e) => e.first.index).toList(),
@@ -56,6 +62,7 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
   }
 
   void onReset() {
+    if (_isLocked) return;
     Get.back();
     GStorage.setting.delete(key);
     SmartDialog.showToast('重置成功，下次启动时生效');
@@ -68,6 +75,12 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLocked) {
+      return SimpleScaffold(
+        appBar: AppBar(title: Text('$title编辑')),
+        body: const Center(child: Text('专注期间无法编辑导航栏')),
+      );
+    }
     return SimpleScaffold(
       appBar: AppBar(
         title: Text('$title编辑'),

@@ -35,6 +35,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -999,6 +1000,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   );
 
   Widget _buildTags(List<VideoTagItem> tags) {
+    final hidesVideoSearch = FocusSchedule.current.hidesVideoSearch;
     return Padding(
       padding: const .only(top: 8),
       child: Wrap(
@@ -1022,6 +1024,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                     '/dynTopic',
                     parameters: {'id': item.tagId!.toString()},
                   ),
+                  _ when hidesVideoSearch => null,
                   _ => (tagName) => Get.toNamed(
                     '/searchResult',
                     parameters: {'keyword': tagName},

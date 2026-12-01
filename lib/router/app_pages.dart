@@ -68,15 +68,27 @@ import 'package:PiliPlus/pages/video/view.dart';
 import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/pages/whisper/view.dart';
 import 'package:PiliPlus/pages/whisper_detail/view.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Routes {
   static final List<GetPage<dynamic>> getPages = [
     GetPage(name: '/', page: () => const MainApp()),
     // 首页(推荐)
-    GetPage(name: '/home', page: () => const HomePage()),
+    GetPage(
+      name: '/home',
+      page: () => FocusSchedule.current.hidesHome
+          ? _focusLockedPage('首页')
+          : const HomePage(),
+    ),
     // 热门
-    GetPage(name: '/hot', page: () => const HotPage()),
+    GetPage(
+      name: '/hot',
+      page: () => FocusSchedule.current.hidesHome
+          ? _focusLockedPage('热门')
+          : const HotPage(),
+    ),
     // 视频详情
     GetPage(name: '/videoV', page: () => const VideoDetailPageV()),
     //
@@ -92,11 +104,26 @@ class Routes {
     // 历史记录
     GetPage(name: '/history', page: () => const HistoryPage()),
     // 搜索页面
-    GetPage(name: '/search', page: () => const SearchPage()),
+    GetPage(
+      name: '/search',
+      page: () => FocusSchedule.current.hidesVideoSearch
+          ? _focusLockedPage('视频搜索')
+          : const SearchPage(),
+    ),
     // 搜索结果
-    GetPage(name: '/searchResult', page: () => const SearchResultPage()),
+    GetPage(
+      name: '/searchResult',
+      page: () => FocusSchedule.current.hidesVideoSearch
+          ? _focusLockedPage('视频搜索')
+          : const SearchResultPage(),
+    ),
     // 动态
-    GetPage(name: '/dynamics', page: () => const DynamicsPage()),
+    GetPage(
+      name: '/dynamics',
+      page: () => FocusSchedule.current.hidesDynamics
+          ? _focusLockedPage('动态')
+          : const DynamicsPage(),
+    ),
     // 动态详情
     GetPage(name: '/dynamicDetail', page: () => const DynamicDetailPage()),
     // 关注
@@ -152,7 +179,12 @@ class Routes {
     GetPage(name: '/createFav', page: () => const CreateFavPage()),
     GetPage(name: '/editProfile', page: () => const EditProfilePage()),
     GetPage(name: '/settingsSearch', page: () => const SettingsSearchPage()),
-    GetPage(name: '/searchTrending', page: () => const SearchTrendingPage()),
+    GetPage(
+      name: '/searchTrending',
+      page: () => FocusSchedule.current.hidesVideoSearch
+          ? _focusLockedPage('视频搜索')
+          : const SearchTrendingPage(),
+    ),
     GetPage(name: '/dynTopic', page: () => const DynTopicPage()),
     GetPage(name: '/articleList', page: () => const ArticleListPage()),
     GetPage(name: '/barSetting', page: () => const BarSetPage()),
@@ -178,4 +210,9 @@ class Routes {
     GetPage(name: '/memberGuard', page: () => const MemberGuard()),
     GetPage(name: '/bubble', page: () => const BubblePage()),
   ];
+
+  static Widget _focusLockedPage(String title) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Center(child: Text('专注期间无法打开$title')),
+  );
 }
