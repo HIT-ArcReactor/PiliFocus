@@ -207,6 +207,11 @@
                     android:path="/launch" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".FocusRestartActivity"
+            android:exported="false"
+            android:process=":focus_restart"
+            android:theme="@style/LaunchTheme" />
         <provider
             android:name=".BiliDocumentsProvider"
             android:permission="android.permission.MANAGE_DOCUMENTS"

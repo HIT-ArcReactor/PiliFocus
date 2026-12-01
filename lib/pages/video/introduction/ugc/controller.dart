@@ -749,6 +749,10 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   }
 
   bool playRelated() {
+    if (isClosed || !videoDetailCtr.plPlayerController.showRelatedVideo) {
+      return false;
+    }
+
     RelatedController relatedCtr;
     if (Get.isRegistered<RelatedController>(tag: heroTag)) {
       relatedCtr = Get.find<RelatedController>(tag: heroTag);

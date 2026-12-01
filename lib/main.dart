@@ -13,6 +13,7 @@ import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/focus_restart.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -176,6 +177,10 @@ void main() async {
 
   if (Pref.dynamicColor) {
     await MyApp.initPlatformState();
+  }
+
+  if (Platform.isAndroid) {
+    await FocusRestart.instance.start();
   }
 
   if (Pref.enableLog) {
@@ -360,6 +365,39 @@ class MyApp extends StatelessWidget {
       return BackDetector(
         onBack: _onBack,
         child: child,
+      );
+    }
+    if (Platform.isAndroid) {
+      final focusRestart = FocusRestart.instance;
+      return ValueListenableBuilder(
+        valueListenable: focusRestart.status,
+        child: child,
+        builder: (context, status, app) => Stack(
+          fit: StackFit.expand,
+          children: [
+            ExcludeFocus(
+              excluding: status != FocusRestartStatus.idle,
+              child: app!,
+            ),
+            if (status != FocusRestartStatus.idle) ...[
+              ModalBarrier(
+                dismissible: false,
+                color: Theme.of(context).colorScheme.surface,
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: Center(
+                  child: status == FocusRestartStatus.failed
+                      ? FilledButton(
+                          onPressed: focusRestart.check,
+                          child: const Text('重新启动以应用专注时段'),
+                        )
+                      : const Text('正在重新启动以应用专注时段…'),
+                ),
+              ),
+            ],
+          ],
+        ),
       );
     }
     return child;
