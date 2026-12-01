@@ -70,7 +70,7 @@ android {
                 resValue(
                     type = "string",
                     name = "app_name",
-                    value = "PiliPlus dev",
+                    value = "PiliFocus",
                 )
             }
             // BTR 分发变体：与官方版（com.example.piliplus）共存、且无 DEBUG 角标

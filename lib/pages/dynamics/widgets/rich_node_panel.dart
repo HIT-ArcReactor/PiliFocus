@@ -12,6 +12,7 @@ import 'package:PiliPlus/models/common/image_preview_type.dart'
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -115,6 +116,10 @@ TextSpan? richNode(
             break;
           // 话题
           case 'RICH_TEXT_NODE_TYPE_TOPIC':
+            if (FocusSchedule.current.hidesVideoSearch) {
+              spanChildren.add(TextSpan(text: i.origText));
+              break;
+            }
             spanChildren.add(
               TextSpan(
                 text: i.origText,

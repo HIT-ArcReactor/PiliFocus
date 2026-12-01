@@ -13,9 +13,11 @@ import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/mine/view.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/services/focus_restart.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -235,10 +237,24 @@ class MainController extends GetxController
           .map(NavigationBarType.values.elementAt)
           .toList();
     }
-    this.navigationBars = navigationBars;
-    final defPage = Pref.defaultHomePage;
-    selectedIndex.value = math.max(0, navigationBars.indexOf(defPage));
+    final focus = FocusSchedule.current;
+    final visibleBars = navigationBars
+        .where((type) => _isAllowed(type, focus))
+        .toList();
+    this.navigationBars = visibleBars.isEmpty
+        ? const [NavigationBarType.mine]
+        : visibleBars;
+    final defPage = FocusRestart.instance.openedAfterRestart
+        ? NavigationBarType.mine
+        : Pref.defaultHomePage;
+    selectedIndex.value = math.max(0, this.navigationBars.indexOf(defPage));
   }
+
+  bool _isAllowed(NavigationBarType type, FocusSchedule focus) => switch (type) {
+    .home => !focus.hidesHome,
+    .dynamics => !focus.hidesDynamics,
+    .mine => true,
+  };
 
   void checkDefaultSearch([bool shouldCheck = false]) {
     if (hasHome && homeController.enableSearchWord) {
@@ -289,9 +305,9 @@ class MainController extends GetxController
   }
 
   void setIndex(int value) {
-    feedBack();
-
     final currentNav = navigationBars[value];
+    if (!_isAllowed(currentNav, FocusSchedule.current)) return;
+    feedBack();
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
       if (mainTabBarView) {

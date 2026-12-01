@@ -8,6 +8,7 @@ import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/btr_update.dart';
+import 'package:PiliPlus/utils/focus_update.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -24,13 +25,13 @@ abstract final class Update {
     SmartDialog.dismiss();
     try {
       final res = await Request().get(
-        Api.latestApp,
+        Platform.isAndroid ? FocusRelease.apiUrl : Api.latestApp,
         options: Options(
           headers: {'user-agent': BrowserUa.mob},
           extra: {'account': const NoAccount()},
         ),
       );
-      if (res.data is Map || res.data.isEmpty) {
+      if (res.data is! List || (!Platform.isAndroid && res.data.isEmpty)) {
         if (!isAuto) {
           SmartDialog.showToast('检查更新失败，GitHub接口未返回数据，请检查网络');
         }
@@ -38,7 +39,15 @@ abstract final class Update {
       }
       late final Map<String, dynamic> data;
       late final bool hasUpdate;
-      if (Platform.isIOS) {
+      final focusRelease = Platform.isAndroid ? FocusRelease.newest(res.data) : null;
+      if (Platform.isAndroid) {
+        if (focusRelease == null || focusRelease.build <= BuildConfig.versionCode) {
+          if (!isAuto) SmartDialog.showToast('已是最新版本');
+          return;
+        }
+        data = focusRelease.data;
+        hasUpdate = true;
+      } else if (Platform.isIOS) {
         final releases = BtrUpdate.publishedReleases(res.data);
         if (releases.first.build <= BuildConfig.versionCode) {
           if (!isAuto) SmartDialog.showToast('已是最新版本');
@@ -79,7 +88,14 @@ abstract final class Update {
           builder: (context) {
             final colorScheme = ColorScheme.of(context);
             Widget downloadBtn(String text, {String? ext}) => TextButton(
-              onPressed: () => onDownload(data, ext: ext),
+              onPressed: () {
+                if (focusRelease case final release?) {
+                  SmartDialog.dismiss();
+                  PageUtils.launchURL(release.downloadUrl);
+                } else {
+                  onDownload(data, ext: ext);
+                }
+              },
               child: Text(text),
             );
             return AlertDialog(
@@ -100,7 +116,8 @@ abstract final class Update {
                         const Text('此版本已进入 SideStore 订阅源，请在 SideStore 刷新源后更新'),
                       TextButton(
                         onPressed: () => PageUtils.launchURL(
-                          '${Constants.sourceCodeUrl}/commits/btr',
+                          focusRelease?.releaseUrl ??
+                              '${Constants.sourceCodeUrl}/commits/btr',
                         ),
                         child: Text(
                           "点此查看完整更新(即commit)内容",
@@ -146,7 +163,7 @@ abstract final class Update {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('failed to check update: $e');
-      if (!isAuto && Platform.isIOS) {
+      if (!isAuto && (Platform.isIOS || Platform.isAndroid)) {
         SmartDialog.showToast('检查更新失败，请检查网络后重试');
       }
     }

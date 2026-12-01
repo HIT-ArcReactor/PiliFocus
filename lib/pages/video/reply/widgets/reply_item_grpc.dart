@@ -42,6 +42,7 @@ import 'package:PiliPlus/utils/extension/selectable_region_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -1016,6 +1017,7 @@ class ReplyItemGrpc extends StatelessWidget {
       Constants.urlRegex.pattern,
     ].join('|');
     final RegExp pattern = RegExp(patternStr);
+    final hidesVideoSearch = FocusSchedule.current.hidesVideoSearch;
 
     late List<String> matchedUrls = [];
 
@@ -1024,7 +1026,7 @@ class ReplyItemGrpc extends StatelessWidget {
     }
 
     void addUrl(String matchStr, Url url, {bool addPlainText = false}) {
-      if (url.extra.isWordSearch && !enableWordRe) {
+      if (url.extra.isWordSearch && (!enableWordRe || hidesVideoSearch)) {
         if (addPlainText) {
           addPlainTextSpan(matchStr);
         }
@@ -1187,7 +1189,9 @@ class ReplyItemGrpc extends StatelessWidget {
             addUrl(matchStr, url, addPlainText: true);
             // 只显示一次
             matchedUrls.add(matchStr);
-          } else if (matchStr.length > 1 && content.topics[topic] != null) {
+          } else if (!hidesVideoSearch &&
+              matchStr.length > 1 &&
+              content.topics[topic] != null) {
             spanChildren.add(
               TextSpan(
                 text: matchStr,
