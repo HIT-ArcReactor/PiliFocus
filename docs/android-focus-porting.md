@@ -6,7 +6,7 @@
 
 - 对照基线是此 fork 的 `b82fa250bfa014a5f741553ab34220e31eff22e6`（`feat(android-release): 加 workflow_run 兜底触发`）。本文中的“原始代码”指这个提交中的代码。基线已有的 BTR 功能、分发工作流和 Flutter 补丁属于项目原有构建链。
 - 最终测试包是 `2.1.6-focus.2`（`versionCode 5550`），包名 `com.example.piliplus.dev`，应用名「PiliPlus dev」，ABI 为 `arm64-v8a`。它与上一版专注测试包使用同一签名。
-- 本机 APK 路径为 `/Users/arc/Documents/nav/sdks/output/PiliPlus-Focus-arm64-v8a-5550.apk`，SHA-256 为 `bc73d7179811b95be6733ad526e03848ff8caa649d90cf07cbb39e13027a87a8`。
+- 该包的文件名为 `PiliPlus-Focus-arm64-v8a-5550.apk`，SHA-256 为 `bc73d7179811b95be6733ad526e03848ff8caa649d90cf07cbb39e13027a87a8`。
 - 本地定稿的源码与本文已一起保存为提交 `342f6970599af18ea672d03fb6b162c0b65db21b`。首次迁移到 `sodaa-l/PiliPlus` Android 构建分支 `5132b4ab984e82da5d59b1283dc8b31eeedfea9d` 时，保留了上游静态主题预览和新版番剧详情布局，并在对应位置接回原有专注检查。
 
 ## 行为约定
@@ -91,7 +91,7 @@ Android 的 Source Code 链接使用 `HIT-ArcReactor/PiliFocus`。应用内手�
 
 - 优先读取新版 [`.fvmrc`](../.fvmrc)、[`pubspec.yaml`](../pubspec.yaml)、[Gradle Wrapper](../android/gradle/wrapper/gradle-wrapper.properties) 和 [Android 构建设置](../android/app/build.gradle.kts)。本次工具链为 Flutter `3.47.7`、Dart `3.13.5`、JDK `17`、Gradle `9.5.0`、AGP `9.1.0`、Kotlin `2.4.0`。App 的 `compileSdk` 和 `targetSdk` 均为 `37`，Google 的 SDK 包名为 `platforms;android-37.0`。部分 Flutter 插件用 API 36，另需 Build Tools `36.0.0`、Flutter 指定的 NDK `28.2.13676358`、命令行工具、Platform Tools，以及构建时解析到的 CMake `3.22.1`。
 - 按仓库的 [Android 补丁脚本](../lib/scripts/patch.ps1) 对相应版本的 Flutter SDK 和锁定的 `material_ui` 应用补丁，再编译。老脚本默认操作用户目录的 Pub 缓存，并配置 Git 全局身份。自定义 `PUB_CACHE` 时，按脚本的 Android 补丁清单把补丁应用到指定缓存，避免操作全局配置。Flutter 依赖使用 `flutter pub get --enforce-lockfile` 解析。
-- 本机构建工具、Pub 和 Gradle 缓存及构建副本存放在 `/Users/arc/Documents/nav/sdks`。复用上次构建的 Android 签名配置和测试密钥，保持 `dev` 包名，版本号使用大于上一测试 APK 的整数。上次使用 Gradle `-bin` 发行包只改变了本机的构建副本。项目的 Android 构建使用命令行组件即可完成。
+- 本机构建可将编译工具、Pub 和 Gradle 缓存及构建副本集中放在自选的 SDK 目录。复用上次构建的 Android 签名配置和测试密钥，保持 `dev` 包名，版本号使用大于上一测试 APK 的整数。上次使用 Gradle `-bin` 发行包只改变了本机的构建副本。项目的 Android 构建使用命令行组件即可完成。
 - 在构建前从原始仓库获取源码 SHA 和构建时间。准备好 `BUILD_NAME`、`BUILD_NUMBER`、`COMMIT_HASH`、`BUILD_TIME`（Unix 秒），切到已应用补丁且包含最新专注源码的构建目录后运行下列命令。
 
 ```sh
