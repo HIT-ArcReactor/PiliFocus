@@ -109,9 +109,9 @@ jobs:
           [[ "$compile_sdk" =~ ^[0-9]+$ ]]
           platform="$compile_sdk"
           if (( compile_sdk >= 37 )); then platform="$compile_sdk.0"; fi
-          packages=("build-tools;$BUILD_TOOLS" "platforms;android-$platform")
+          packages=(platform-tools "build-tools;$BUILD_TOOLS" "platforms;android-$platform")
           if [[ "$platform" != 36 ]]; then packages+=("platforms;android-36"); fi
-          sdkmanager --install "${packages[@]}" < <(yes)
+          bash "$GITHUB_WORKSPACE/tool/pilifocus_android_sdk.sh" "${packages[@]}"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -160,6 +160,9 @@ jobs:
       BUILD_NUMBER: ${{ needs.prepare.outputs.build }}
       VERSION: ${{ needs.build.outputs.version }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: built-apk
@@ -169,7 +172,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install APK verification tools
-        run: sdkmanager --install "build-tools;$BUILD_TOOLS" < <(yes)
+        run: bash tool/pilifocus_android_sdk.sh "build-tools;$BUILD_TOOLS"
       - name: Sign and verify the compatible APK
         env:
           PILIFOCUS_ANDROID_KEYSTORE: ${{ secrets.PILIFOCUS_ANDROID_KEYSTORE }}
