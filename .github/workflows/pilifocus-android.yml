@@ -1,0 +1,236 @@
+name: PiliFocus Android APK
+
+on:
+  schedule:
+    - cron: '23 15 * * *'
+  workflow_dispatch:
+    inputs:
+      build_only:
+        description: Compile and test without signing or creating a Release
+        type: boolean
+        default: false
+
+concurrency:
+  group: pilifocus-android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_URL: https://github.com/sodaa-l/PiliPlus.git
+  UPSTREAM_BRANCH: btr-android-build
+  FOCUS_BRANCH: codex/android-focus
+  BUILD_TOOLS: '36.0.0'
+  CERT_SHA256: 02b88e479dc046537da87fc589f55cb19a3d78286878b528e4e78e31d3399b30
+
+jobs:
+  prepare:
+    if: github.repository == 'HIT-ArcReactor/PiliFocus'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      upstream: ${{ steps.inputs.outputs.upstream }}
+      focus: ${{ steps.inputs.outputs.focus }}
+      tag: ${{ steps.inputs.outputs.tag }}
+      build: ${{ steps.inputs.outputs.build }}
+      needed: ${{ steps.inputs.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Resolve upstream and focus source
+        id: inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          upstream=$(git ls-remote --exit-code "$UPSTREAM_URL" "refs/heads/$UPSTREAM_BRANCH" | cut -f1)
+          focus=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$FOCUS_BRANCH" | cut -f1)
+          [[ "$upstream" =~ ^[0-9a-f]{40}$ && "$focus" =~ ^[0-9a-f]{40}$ ]]
+          tag="pilifocus-${upstream:0:12}-${focus:0:12}"
+          needed=true
+          if release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" 2>"$RUNNER_TEMP/release-error"); then
+            if jq -e '.draft == false' <<< "$release" >/dev/null; then
+              needed=false
+              echo "Already published $tag"
+            fi
+          elif ! grep -q 'HTTP 404' "$RUNNER_TEMP/release-error"; then
+            cat "$RUNNER_TEMP/release-error" >&2
+            exit 1
+          fi
+          {
+            echo "upstream=$upstream"
+            echo "focus=$focus"
+            echo "tag=$tag"
+            echo "build=$((5550 + GITHUB_RUN_NUMBER))"
+            echo "needed=$needed"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.needed == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      UPSTREAM_SHA: ${{ needs.prepare.outputs.upstream }}
+      FOCUS_SHA: ${{ needs.prepare.outputs.focus }}
+      BUILD_NUMBER: ${{ needs.prepare.outputs.build }}
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Apply the independent focus commit
+        run: |
+          set -euo pipefail
+          git fetch --no-tags "$UPSTREAM_URL" "$UPSTREAM_SHA"
+          git fetch --no-tags "https://github.com/$GITHUB_REPOSITORY.git" "$FOCUS_SHA"
+          git worktree add --detach candidate "$UPSTREAM_SHA"
+          if ! git -C candidate -c user.name=PiliFocus -c user.email=actions@users.noreply.github.com cherry-pick "$FOCUS_SHA"; then
+            git -C candidate status --short
+            echo "::error::Focus commit conflicts with upstream $UPSTREAM_SHA. Resolve it on $FOCUS_BRANCH and rerun."
+            exit 1
+          fi
+          cp tool/pilifocus_check.dart candidate/tool/pilifocus_check.dart
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: candidate/android/gradle/wrapper/gradle-wrapper.properties
+      - name: Install the project Android platforms
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          compile_sdk=$(sed -nE 's/^[[:space:]]*compileSdk = ([0-9]+).*/\1/p' android/app/build.gradle.kts)
+          [[ "$compile_sdk" =~ ^[0-9]+$ ]]
+          platform="$compile_sdk"
+          if (( compile_sdk >= 37 )); then platform="$compile_sdk.0"; fi
+          packages=("build-tools;$BUILD_TOOLS" "platforms;android-$platform")
+          if [[ "$platform" != 36 ]]; then packages+=("platforms;android-36"); fi
+          sdkmanager --install "${packages[@]}" < <(yes)
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: candidate/pubspec.yaml
+          cache: true
+      - name: Check focus rules and apply upstream Flutter patches
+        working-directory: candidate
+        shell: pwsh
+        run: |
+          dart tool/pilifocus_check.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:GITHUB_WORKSPACE = (Get-Location).Path
+          ./lib/scripts/patch.ps1 android
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build the ARM64 APK
+        id: apk
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          name="$version-focus"
+          flutter build apk --release --target-platform android-arm64 --split-per-abi --android-project-arg dev=1 --no-pub \
+            --build-name="$name" --build-number="$BUILD_NUMBER" \
+            --dart-define="pili.name=$name" --dart-define="pili.code=$BUILD_NUMBER" \
+            --dart-define="pili.hash=$FOCUS_SHA" --dart-define="pili.time=$(date +%s)"
+          echo "version=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: built-apk
+          path: candidate/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [prepare, build]
+    if: github.event_name != 'workflow_dispatch' || !inputs.build_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    env:
+      UPSTREAM_SHA: ${{ needs.prepare.outputs.upstream }}
+      FOCUS_SHA: ${{ needs.prepare.outputs.focus }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      BUILD_NUMBER: ${{ needs.prepare.outputs.build }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: built-apk
+          path: input
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install APK verification tools
+        run: sdkmanager --install "build-tools;$BUILD_TOOLS" < <(yes)
+      - name: Sign and verify the compatible APK
+        env:
+          PILIFOCUS_ANDROID_KEYSTORE: ${{ secrets.PILIFOCUS_ANDROID_KEYSTORE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$PILIFOCUS_ANDROID_KEYSTORE" ]]; then
+            echo "::error::Missing the PILIFOCUS_ANDROID_KEYSTORE repository secret."
+            exit 1
+          fi
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$PILIFOCUS_ANDROID_KEYSTORE" | base64 --decode > "$key"
+          unset PILIFOCUS_ANDROID_KEYSTORE
+          mkdir -p dist
+          apk="dist/PiliFocus-$BUILD_NUMBER-arm64-v8a.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android --v1-signing-enabled false \
+            --v2-signing-enabled true --out "$apk" input/app-arm64-v8a-release.apk
+          cert=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$cert" = "$CERT_SHA256"
+          "$tools/aapt" dump badging "$apk" > badging.txt
+          grep -F "package: name='com.example.piliplus.dev' versionCode='$BUILD_NUMBER'" badging.txt
+          grep -Fx "native-code: 'arm64-v8a'" badging.txt
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          jq -n --arg upstream_sha "$UPSTREAM_SHA" --arg focus_sha "$FOCUS_SHA" \
+            --arg version "$VERSION" --argjson version_code "$BUILD_NUMBER" --arg sha256 "$sha" \
+            --arg certificate_sha256 "$cert" --arg package_name 'com.example.piliplus.dev' \
+            --arg abi 'arm64-v8a' --arg apk "${apk##*/}" \
+            '{upstream_sha:$upstream_sha,focus_sha:$focus_sha,version:$version,version_code:$version_code,sha256:$sha256,certificate_sha256:$certificate_sha256,package_name:$package_name,abi:$abi,apk:$apk}' \
+            > dist/build-info.json
+      - name: Publish the verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if previous=$(gh api "repos/$GH_REPO/releases/latest" 2>"$RUNNER_TEMP/latest-error"); then
+            previous_tag=$(jq -r '.tag_name' <<< "$previous")
+            if [[ "$previous_tag" == pilifocus-* ]]; then
+              gh release download "$previous_tag" --pattern build-info.json --output "$RUNNER_TEMP/latest.json"
+              previous_build=$(jq -er '.version_code | numbers' "$RUNNER_TEMP/latest.json")
+              if (( previous_build >= BUILD_NUMBER )); then
+                echo "::error::Build $BUILD_NUMBER is older than or equal to published build $previous_build."
+                exit 1
+              fi
+            fi
+          elif ! grep -q 'HTTP 404' "$RUNNER_TEMP/latest-error"; then
+            cat "$RUNNER_TEMP/latest-error" >&2
+            exit 1
+          fi
+          if release=$(gh release view "$TAG" --json isDraft 2>"$RUNNER_TEMP/draft-error"); then
+            jq -e '.isDraft' <<< "$release" >/dev/null
+          elif grep -qiE 'not found|HTTP 404' "$RUNNER_TEMP/draft-error"; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+              --title "PiliFocus $VERSION ($BUILD_NUMBER)" \
+              --notes "ARM64 专注版。来源提交：$UPSTREAM_SHA。专注提交：$FOCUS_SHA。"
+          else
+            cat "$RUNNER_TEMP/draft-error" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" dist/PiliFocus-*-arm64-v8a.apk dist/build-info.json --clobber
+          gh release edit "$TAG" --draft=false --latest
