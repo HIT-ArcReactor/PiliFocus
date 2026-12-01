@@ -1,0 +1,25 @@
+import org.gradle.api.initialization.resolve.RepositoriesMode
+
+def addCentralMirror = { repositories ->
+    repositories.maven {
+        name = 'PiliFocusMavenCentralMirror'
+        url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+    }
+}
+
+gradle.beforeSettings { settings ->
+    def plugins = settings.pluginManagement.repositories
+    addCentralMirror(plugins)
+    plugins.google()
+    plugins.gradlePluginPortal()
+    addCentralMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.settingsEvaluated { settings ->
+    if (settings.dependencyResolutionManagement.repositoriesMode.get() == RepositoriesMode.PREFER_PROJECT) {
+        settings.gradle.beforeProject { project ->
+            addCentralMirror(project.buildscript.repositories)
+            addCentralMirror(project.repositories)
+        }
+    }
+}

@@ -126,6 +126,11 @@ jobs:
           $env:GITHUB_WORKSPACE = (Get-Location).Path
           ./lib/scripts/patch.ps1 android
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Configure the Maven Central mirror for this runner
+        run: |
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cp tool/pilifocus_maven.gradle "$init_dir/pilifocus-maven.gradle"
       - name: Build the ARM64 APK
         id: apk
         timeout-minutes: 28
