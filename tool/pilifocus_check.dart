@@ -18,10 +18,7 @@ void main() {
         (minute >= 480 && minute < 660) ||
         (minute >= 780 && minute < 1290);
     check(state.isActive == focus && state.hidesHome == focus, 'Focus at $time');
-    check(
-      state.hidesDynamics == dynamics && state.hidesVideoSearch == dynamics,
-      'Dynamic and search at $time',
-    );
+    check(state.hidesDynamics == dynamics, 'Dynamics at $time');
     final nextMinute = boundaries.firstWhere((boundary) => boundary > minute);
     check(
       FocusSchedule.nextTransition(time) == date.add(Duration(minutes: nextMinute)),
@@ -73,14 +70,15 @@ void main() {
     'lib/pages/setting/pages/bar_set.dart': ['if (_isLocked) return;'],
     'lib/pages/setting/widgets/switch_item.dart': ['if (_isFocusLocked) return;'],
     'lib/pages/setting/pages/color_select.dart': ['FocusSchedule.current.hidesHome'],
-    'lib/pages/mine/view.dart': ['!FocusSchedule.current.hidesVideoSearch'],
-    'lib/pages/main/view.dart': ['!FocusSchedule.current.hidesVideoSearch'],
+    'lib/pages/mine/view.dart': ["onPressed: () => Get.toNamed('/search')"],
+    'lib/pages/main/view.dart': ["onPressed: () => Get.toNamed('/search')"],
     'lib/router/app_pages.dart': [
       'FocusSchedule.current.hidesHome',
       'FocusSchedule.current.hidesDynamics',
-      'FocusSchedule.current.hidesVideoSearch',
+      "GetPage(name: '/search', page: () => const SearchPage())",
+      "GetPage(name: '/searchResult', page: () => const SearchResultPage())",
+      "GetPage(name: '/searchTrending', page: () => const SearchTrendingPage())",
     ],
-    'lib/utils/app_scheme.dart': ['FocusSchedule.current.hidesVideoSearch'],
     'lib/plugin/pl_player/controller.dart': ['!FocusSchedule.current.isActive'],
     'lib/pages/video/related/controller.dart': ['FocusSchedule.current.isActive'],
     'lib/pages/video/introduction/ugc/controller.dart': ['isClosed || !videoDetailCtr.plPlayerController.showRelatedVideo'],

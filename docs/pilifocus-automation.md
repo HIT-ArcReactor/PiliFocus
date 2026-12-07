@@ -3,8 +3,8 @@
 专注版发布源是本仓库的 [Releases](https://github.com/HIT-ArcReactor/PiliFocus/releases)。Android 应用内检查更新使用同一来源。
 
 - `apk-pipeline` 是默认分支，存放专注版 Actions 和检查脚本。
-- `codex/android-focus-v2` 的分支顶端是一个完整的专注提交。每次构建会把该提交应用到 `sodaa-l/PiliPlus` 的 `btr-android-build`，该分支承载原 APK 流程选中的 Android 源码。
-- `codex/focus-tested-5550` 保存手机测试包 5550 对应的原始专注源码和交接文档。移植规则在 [专注模式交接与迁移](https://github.com/HIT-ArcReactor/PiliFocus/blob/codex/android-focus-v2/docs/android-focus-porting.md)。
+- `codex/android-focus-search` 的分支顶端是一个完整的专注提交。每次构建会把该提交应用到 `sodaa-l/PiliPlus` 的 `btr-android-build`，该分支承载原 APK 流程选中的 Android 源码。
+- `codex/focus-tested-5550` 保存手机测试包 5550 对应的原始专注源码和交接文档。移植规则在 [专注模式交接与迁移](https://github.com/HIT-ArcReactor/PiliFocus/blob/codex/android-focus-search/docs/android-focus-porting.md)。
 
 ## 日常更新
 
@@ -14,6 +14,6 @@
 
 ## 构建失败时
 
-Actions 日志会指出冲突或失败步骤。上一次成功的 Release 继续可用。遇到冲突时，在最新上游源码上重做专注提交，保留原有功能与交接文档，再更新 `codex/android-focus-v2` 供工作流使用。实际需要跟进的上游提交与专注提交可从日志和 `build-info.json` 查询。
+Actions 日志会指出冲突或失败步骤。上一次成功的 Release 继续可用。遇到冲突时，在最新上游源码上重做专注提交，保留原有功能与交接文档，再更新 `codex/android-focus-search` 供工作流使用。实际需要跟进的上游提交与专注提交可从日志和 `build-info.json` 查询。
 
 工作流以该分支的顶端提交为补丁。维护时应将全部专注改动放在同一个提交里。保持同一签名密钥和 `dev` 包名，才能在手机上覆盖安装。

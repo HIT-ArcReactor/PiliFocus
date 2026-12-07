@@ -15,15 +15,15 @@ PiliFocus 是 PiliPlus BTR 的 Android 专注版。它按手机本地时间收�
 | 每天按手机本地时间 | 限制 |
 | --- | --- |
 | 00:30–21:30 | 隐藏「首页」，锁住 Navbar 编辑，关闭相关视频及其自动连播 |
-| 08:00–11:00、13:00–21:30 | 隐藏底栏「动态」和应用内视频搜索 |
+| 08:00–11:00、13:00–21:30 | 隐藏底栏「动态」 |
 
-前台跨过时段切换点时，应用会自动重启，当前播放也会中断。个人动态、设置搜索和已有播放列表的正常续播可继续使用。Android 桌面搜索快捷方式可能仍会显示，受限时段点击后会拦截。
+前台跨过时段切换点时，应用会自动重启，当前播放也会中断。应用内视频搜索全天可用。个人动态、设置搜索和已有播放列表的正常续播可继续使用。
 
 ## 自动构建与维护
 
 GitHub Actions 每天新加坡时间 **23:23** 检查 [sodaa-l/PiliPlus 的 Android 构建分支](https://github.com/sodaa-l/PiliPlus/tree/btr-android-build)，套用独立的专注提交，检查时段与入口，再编译、签名和验证 ARM64 APK。相同源码组合会跳过。出现冲突或构建失败时，上一份 Release 继续可用，原因可在 Actions 日志中查看。
 
-[自动构建维护说明](docs/pilifocus-automation.md) · [专注模式移植说明](https://github.com/HIT-ArcReactor/PiliFocus/blob/codex/android-focus-v2/docs/android-focus-porting.md)
+[自动构建维护说明](docs/pilifocus-automation.md) · [专注模式移植说明](https://github.com/HIT-ArcReactor/PiliFocus/blob/codex/android-focus-search/docs/android-focus-porting.md)
 
 ## 来源与许可
 
