@@ -20,7 +20,7 @@ permissions:
 env:
   UPSTREAM_URL: https://github.com/sodaa-l/PiliPlus.git
   UPSTREAM_BRANCH: btr-android-build
-  FOCUS_BRANCH: codex/android-focus-v2
+  FOCUS_BRANCH: codex/android-focus-search
   BUILD_TOOLS: '36.0.0'
   CERT_SHA256: 02b88e479dc046537da87fc589f55cb19a3d78286878b528e4e78e31d3399b30
 
