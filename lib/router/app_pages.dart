@@ -69,15 +69,27 @@ import 'package:PiliPlus/pages/video/view.dart';
 import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/pages/whisper/view.dart';
 import 'package:PiliPlus/pages/whisper_detail/view.dart';
+import 'package:PiliPlus/utils/focus_schedule.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Routes {
   static final List<GetPage<dynamic>> getPages = [
     GetPage(name: '/', page: () => const MainApp()),
     // 首页(推荐)
-    GetPage(name: '/home', page: () => const HomePage()),
+    GetPage(
+      name: '/home',
+      page: () => FocusSchedule.current.hidesHome
+          ? _focusLockedPage('首页')
+          : const HomePage(),
+    ),
     // 热门
-    GetPage(name: '/hot', page: () => const HotPage()),
+    GetPage(
+      name: '/hot',
+      page: () => FocusSchedule.current.hidesHome
+          ? _focusLockedPage('热门')
+          : const HotPage(),
+    ),
     // 视频详情
     GetPage(name: '/videoV', page: () => const VideoDetailPageV()),
     //
@@ -97,7 +109,12 @@ class Routes {
     // 搜索结果
     GetPage(name: '/searchResult', page: () => const SearchResultPage()),
     // 动态
-    GetPage(name: '/dynamics', page: () => const DynamicsPage()),
+    GetPage(
+      name: '/dynamics',
+      page: () => FocusSchedule.current.hidesDynamics
+          ? _focusLockedPage('动态')
+          : const DynamicsPage(),
+    ),
     // 动态详情
     GetPage(name: '/dynamicDetail', page: () => const DynamicDetailPage()),
     // 关注
@@ -180,4 +197,9 @@ class Routes {
     GetPage(name: '/bubble', page: () => const BubblePage()),
     GetPage(name: '/fansMedal', page: () => const FansMedalPage()),
   ];
+
+  static Widget _focusLockedPage(String title) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Center(child: Text('专注期间无法打开$title')),
+  );
 }

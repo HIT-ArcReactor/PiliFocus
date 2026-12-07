@@ -1,6 +1,13 @@
+import 'dart:io' show Platform;
+
+import 'package:PiliPlus/utils/focus_update.dart';
+
 abstract final class Constants {
   static const appName = 'PiliPlus';
-  static const sourceCodeUrl = 'https://github.com/aierlma/PiliPlus';
+  static String get displayName => Platform.isAndroid ? 'PiliFocus' : appName;
+  static String get sourceCodeUrl => Platform.isAndroid
+      ? FocusRelease.repositoryUrl
+      : 'https://github.com/aierlma/PiliPlus';
 
   // 27eb53fc9058f8c3  移动端 Android
   // 4409e2ce8ffd12b8  HD版

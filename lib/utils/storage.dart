@@ -23,6 +23,7 @@ abstract final class GStorage {
   static late final Box<dynamic> video;
   static late final Box<int> watchProgress;
   static late final Box<Uint8List>? reply;
+  static final _pendingSettingsImports = <Future<List<void>>>{};
 
   static Future<void> init() async {
     Hive.init(path.join(appSupportDirPath, 'hive'));
@@ -89,10 +90,36 @@ abstract final class GStorage {
 
   static Future<List<void>> importAllJsonSettings(
     Map<String, dynamic> map,
-  ) {
-    return Future.wait([
+  ) async {
+    final operation = Future.wait([
       setting.clear().then((_) => setting.putAll(map[setting.name])),
       video.clear().then((_) => video.putAll(map[video.name])),
+    ]);
+    _pendingSettingsImports.add(operation);
+    try {
+      return await operation;
+    } finally {
+      _pendingSettingsImports.remove(operation);
+    }
+  }
+
+  static Future<void> flushForRestart() async {
+    for (final operation in _pendingSettingsImports.toList()) {
+      try {
+        await operation;
+      } catch (_) {
+        // The import caller handles its own error.
+      }
+    }
+    await Future.wait([
+      userInfo.flush(),
+      historyWord.flush(),
+      localCache.flush(),
+      setting.flush(),
+      video.flush(),
+      Accounts.account.flush(),
+      watchProgress.flush(),
+      ?reply?.flush(),
     ]);
   }
 
