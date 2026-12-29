@@ -1,0 +1,166 @@
+name: PiliFocus Android
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 12 * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: pilifocus-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'HIT-ArcReactor/PiliFocus' && github.ref == 'refs/heads/apk-pipeline'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.latest.outputs.sha }}
+      release: ${{ steps.latest.outputs.release }}
+      preview: ${{ steps.latest.outputs.preview }}
+      code: ${{ steps.latest.outputs.code }}
+    steps:
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Epoch-day parity keeps a two-day interval across month boundaries.
+          if [[ "$GITHUB_EVENT_NAME" = schedule ]] && (( $(date -u +%s) / 86400 % 2 )); then exit 0; fi
+          upstream=sodaa-l/PiliPlus
+          gh api "repos/$upstream/releases?per_page=100" > releases.json
+          jq -e 'map(select(.draft == false and .published_at != null)) | max_by(.published_at)' releases.json > latest.json
+          tag=$(jq -er .tag_name latest.json)
+          id=$(jq -er .id latest.json)
+          preview=$(jq -er '.prerelease|tostring' latest.json)
+          sha=$(git ls-remote "https://github.com/$upstream.git" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
+          [[ "$sha" =~ ^[a-f0-9]{40}$ && "$id" =~ ^[0-9]+$ ]]
+          echo "Upstream $tag ($sha)"
+          marker="upstream-$id-$sha-$preview"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > own.json
+          if jq -e --arg m "$marker" 'any(.[]; .draft == false and (.body // "" | contains($m)) and any(.assets[]; .state=="uploaded" and (.name|endswith("-arm64-v8a.apk"))))' own.json; then
+            if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then exit 0; fi
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "release=$id" >> "$GITHUB_OUTPUT"
+          echo "preview=$preview" >> "$GITHUB_OUTPUT"
+          echo "code=$((10000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      TARGET: ${{ needs.check.outputs.sha }}
+      CODE: ${{ needs.check.outputs.code }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply fork changes to released source
+        run: |
+          set -euo pipefail
+          base=ecf97eec9082ed24f2ca2c8edb49716a9d588f97
+          git diff --binary "$base" "$GITHUB_SHA" -- android lib > "$RUNNER_TEMP/focus.patch"
+          if ! git cat-file -e "$TARGET^{commit}"; then
+            git fetch --no-tags https://github.com/sodaa-l/PiliPlus.git "$TARGET"
+          fi
+          git checkout --detach "$TARGET"
+          git apply --3way "$RUNNER_TEMP/focus.patch"
+          git diff --cached --check
+          test -f lib/utils/focus_policy.dart
+          grep -q 'FocusPolicy.active.value' lib/pages/main/view.dart
+          grep -q 'HomeTabType.hot' lib/pages/home/controller.dart
+          grep -q 'HIT-ArcReactor/PiliFocus/releases' lib/http/api.dart
+          git diff --cached --name-only -- '*.dart' > "$RUNNER_TEMP/files"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: android/**/*.gradle*
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+      - name: Prepare Flutter
+        shell: pwsh
+        run: lib/scripts/patch.ps1 android
+      - name: Check Dart and stamp release
+        run: |
+          set -euo pipefail
+          xargs dart format --output=none < "$RUNNER_TEMP/files"
+          version=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)
+          test -n "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          jq -n --arg v "$version" --argjson c "$CODE" --arg h "$GITHUB_SHA" --argjson t "$(date +%s)" \
+            '{"pili.name":$v,"pili.code":$c,"pili.hash":$h,"pili.time":$t}' > pili_release.json
+      - name: Build ARM64 only
+        run: |
+          flutter build apk --release --no-pub --target-platform android-arm64 --split-per-abi \
+            --build-number="$CODE" --build-name="$VERSION" --dart-define-from-file=pili_release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arm64-${{ github.run_attempt }}
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CODE: ${{ needs.check.outputs.code }}
+      TARGET: ${{ needs.check.outputs.sha }}
+      RELEASE_ID: ${{ needs.check.outputs.release }}
+      PREVIEW: ${{ needs.check.outputs.preview }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: arm64-*
+          merge-multiple: true
+      - name: Check identity and architecture
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          echo "$tools" >> "$GITHUB_PATH"
+          apk=app-arm64-v8a-release.apk
+          "$tools/aapt" dump badging "$apk" > manifest.txt
+          grep -F "package: name='com.hitarcreactor.pilifocus' versionCode='$CODE'" manifest.txt
+          test "$(unzip -Z1 "$apk" | awk -F/ '/^lib\/.*\.so$/ {print $2}' | sort -u)" = arm64-v8a
+      - name: Sign and verify
+        env:
+          KEY: ${{ secrets.PILIFOCUS_KEYSTORE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store="$RUNNER_TEMP/focus.jks"
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$KEY" | base64 -d > "$store"
+          unset KEY
+          out="PiliFocus-$CODE-arm64-v8a.apk"
+          apksigner sign --ks "$store" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$out" app-arm64-v8a-release.apk
+          apksigner verify --print-certs "$out"
+          sha256sum "$out" > checksum.txt
+      - name: Publish to fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=HIT-ArcReactor/PiliFocus
+          test "$GITHUB_REPOSITORY" = "$repo"
+          test "$(gh api "repos/$repo/commits/apk-pipeline" --jq .sha)" = "$GITHUB_SHA"
+          gh api "repos/$repo/releases" > own.json
+          jq -e --argjson c "$CODE" 'all(.[] | .tag_name | select(test("^focus-[0-9]+$")); (split("-")[1]|tonumber) < $c)' own.json
+          echo 'Android arm64-v8a · 每日 09:00–21:00 专注模式（设备本地时间）' > notes
+          echo >> notes
+          echo "上游源码 https://github.com/sodaa-l/PiliPlus/commit/$TARGET" >> notes
+          echo >> notes
+          echo "SHA-256 $(cat checksum.txt)" >> notes
+          echo "<!-- upstream-$RELEASE_ID-$TARGET-$PREVIEW -->" >> notes
+          gh release create "focus-$CODE" "PiliFocus-$CODE-arm64-v8a.apk" -R "$repo" --target "$GITHUB_SHA" --title "PiliFocus $CODE · arm64-v8a" --notes-file notes --prerelease="$PREVIEW"

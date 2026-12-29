@@ -1,5 +1,6 @@
 import 'dart:async' show Timer;
 
+import 'package:PiliPlus/utils/focus_policy.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
@@ -157,17 +158,17 @@ class _MediaPageState extends CommonPageState<MinePage>
         spacing: 5,
         mainAxisSize: .min,
         children: [
-          if (!_mainController.hasHome) ...[
-            IconButton(
+          Obx(() => FocusPolicy.canSearch
+              ? IconButton(
               iconSize: iconSize,
               padding: padding,
               style: style,
               tooltip: '搜索',
               onPressed: () => Get.toNamed('/search'),
               icon: const Icon(Icons.search),
-            ),
-            msgBadge(_mainController),
-          ],
+            )
+              : const SizedBox.shrink()),
+          if (FocusPolicy.active.value) msgBadge(_mainController),
           if (GStorage.reply != null)
             IconButton(
               iconSize: iconSize,

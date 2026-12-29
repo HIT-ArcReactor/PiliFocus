@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:PiliPlus/utils/focus_policy.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
@@ -133,7 +134,7 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void onPopInvokedWithResult(bool didPop, Object? result) {
-    if (_mainController.directExitOnBack) {
+    if (FocusPolicy.active.value || _mainController.directExitOnBack) {
       _onBack();
     } else {
       if (_mainController.selectedIndex.value != 0) {
@@ -315,7 +316,19 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() {
+    if (FocusPolicy.active.value) {
+      return Material(
+        child: Padding(
+          padding: _padding.copyWith(bottom: 0),
+          child: NavigationBarType.mine.page,
+        ),
+      );
+    }
+    return _normalLayout(context);
+  });
+
+  Widget _normalLayout(BuildContext context) {
     Widget child;
     if (_mainController.mainTabBarView) {
       child = TabBarView(

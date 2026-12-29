@@ -1220,11 +1220,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         ? null
         : SimpleAppBar(height: padding.top, brightness: colorScheme.brightness);
 
-    final showIntro =
-        videoDetailController.isUgc && videoDetailController.showRelatedVideo;
-
-    return Obx(
-      () => VideoLayout(
+    return Obx(() {
+      final showIntro =
+          videoDetailController.isUgc && videoDetailController.showRelatedVideo;
+      return VideoLayout(
         layoutType: layoutType,
         appBar: removeAppBar(isFullScreen) ? null : appBar,
         player: videoPlayer(),
@@ -1264,8 +1263,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         isFullScreen: isFullScreen || isPipMode,
         isVertical: videoDetailController.isVertical.value,
         intro: videoIntro(needRelated: false, needCtr: false),
-      ),
-    );
+      );
+    });
   }
 
   @override

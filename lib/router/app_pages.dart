@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/focus_policy.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/article_list/view.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
@@ -71,13 +72,25 @@ import 'package:PiliPlus/pages/whisper/view.dart';
 import 'package:PiliPlus/pages/whisper_detail/view.dart';
 import 'package:get/get.dart';
 
+import 'package:material_ui/material_ui.dart' show Widget, Scaffold, AppBar, Center, Text;
+
 class Routes {
+  static Widget _guard(Widget child, {bool search = false}) => Obx(() {
+    if (search ? FocusPolicy.canSearch : !FocusPolicy.active.value) {
+      return child;
+    }
+    return Scaffold(
+      appBar: AppBar(),
+      body: const Center(child: Text('专注时段，此页面已隐藏')),
+    );
+  });
+
   static final List<GetPage<dynamic>> getPages = [
     GetPage(name: '/', page: () => const MainApp()),
     // 首页(推荐)
-    GetPage(name: '/home', page: () => const HomePage()),
+    GetPage(name: '/home', page: () => _guard(const HomePage())),
     // 热门
-    GetPage(name: '/hot', page: () => const HotPage()),
+    GetPage(name: '/hot', page: () => _guard(const HotPage())),
     // 视频详情
     GetPage(name: '/videoV', page: () => const VideoDetailPageV()),
     //
@@ -93,11 +106,11 @@ class Routes {
     // 历史记录
     GetPage(name: '/history', page: () => const HistoryPage()),
     // 搜索页面
-    GetPage(name: '/search', page: () => const SearchPage()),
+    GetPage(name: '/search', page: () => _guard(const SearchPage(), search: true)),
     // 搜索结果
-    GetPage(name: '/searchResult', page: () => const SearchResultPage()),
+    GetPage(name: '/searchResult', page: () => _guard(const SearchResultPage(), search: true)),
     // 动态
-    GetPage(name: '/dynamics', page: () => const DynamicsPage()),
+    GetPage(name: '/dynamics', page: () => _guard(const DynamicsPage())),
     // 动态详情
     GetPage(name: '/dynamicDetail', page: () => const DynamicDetailPage()),
     // 关注
@@ -153,7 +166,7 @@ class Routes {
     GetPage(name: '/createFav', page: () => const CreateFavPage()),
     GetPage(name: '/editProfile', page: () => const EditProfilePage()),
     GetPage(name: '/settingsSearch', page: () => const SettingsSearchPage()),
-    GetPage(name: '/searchTrending', page: () => const SearchTrendingPage()),
+    GetPage(name: '/searchTrending', page: () => _guard(const SearchTrendingPage(), search: true)),
     GetPage(name: '/dynTopic', page: () => const DynTopicPage()),
     GetPage(name: '/articleList', page: () => const ArticleListPage()),
     GetPage(name: '/barSetting', page: () => const BarSetPage()),

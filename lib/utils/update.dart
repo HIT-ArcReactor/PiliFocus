@@ -64,10 +64,26 @@ abstract final class Update {
         data = release.data;
         hasUpdate = true;
       } else {
-        data = Map<String, dynamic>.from(res.data[0] as Map);
-        final latest =
-            DateTime.parse(data['created_at']).millisecondsSinceEpoch ~/ 1000;
-        hasUpdate = BuildConfig.buildTime < latest;
+        var newest = 0;
+        Map<String, dynamic>? candidate;
+        for (final item in res.data as List) {
+          if (item is! Map || item['draft'] != false) continue;
+          final match = RegExp(r'^focus-([0-9]+)$').firstMatch('${item['tag_name']}');
+          if (match == null) continue;
+          final code = int.tryParse(match[1]!) ?? 0;
+          final assets = item['assets'];
+          if (code <= newest || assets is! List ||
+              !assets.any((a) => a is Map && a['state'] == 'uploaded' &&
+                  a['name'] == 'PiliFocus-$code-arm64-v8a.apk')) continue;
+          candidate = Map<String, dynamic>.from(item);
+          newest = code;
+        }
+        if (candidate == null) {
+          if (!isAuto) SmartDialog.showToast('未找到可用的 PiliFocus 安装包');
+          return;
+        }
+        data = candidate;
+        hasUpdate = newest > BuildConfig.versionCode;
       }
       if (!hasUpdate) {
         if (!isAuto) {
@@ -100,10 +116,10 @@ abstract final class Update {
                         const Text('此版本已进入 SideStore 订阅源，请在 SideStore 刷新源后更新'),
                       TextButton(
                         onPressed: () => PageUtils.launchURL(
-                          '${Constants.sourceCodeUrl}/commits/btr',
+                          '${Constants.sourceCodeUrl}/releases',
                         ),
                         child: Text(
-                          "点此查看完整更新(即commit)内容",
+                          "查看发布详情",
                           style: TextStyle(color: colorScheme.primary),
                         ),
                       ),
@@ -138,7 +154,7 @@ abstract final class Update {
                   downloadBtn('deb', ext: 'deb'),
                   downloadBtn('targz', ext: 'tar.gz'),
                 ] else
-                  downloadBtn('Github'),
+                  downloadBtn('下载 APK'),
               ],
             );
           },
@@ -146,7 +162,7 @@ abstract final class Update {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('failed to check update: $e');
-      if (!isAuto && Platform.isIOS) {
+      if (!isAuto) {
         SmartDialog.showToast('检查更新失败，请检查网络后重试');
       }
     }
@@ -180,7 +196,7 @@ abstract final class Update {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('download error: $e');
-      PageUtils.launchURL('${Constants.sourceCodeUrl}/releases/latest');
+      PageUtils.launchURL('${Constants.sourceCodeUrl}/releases');
     }
   }
 }

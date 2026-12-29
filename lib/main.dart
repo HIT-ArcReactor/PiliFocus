@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:PiliPlus/utils/focus_policy.dart';
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
@@ -199,6 +200,7 @@ void main() async {
       customParameters: customParameters,
     );
   } else {
+    FocusPolicy.start();
     runApp(const MyApp());
   }
 
