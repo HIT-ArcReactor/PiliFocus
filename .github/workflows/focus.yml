@@ -1,6 +1,11 @@
 name: PiliFocus Android
 on:
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild even if this upstream version is already published
+        type: boolean
+        default: false
   schedule:
     - cron: '37 12 * * *'
 
@@ -19,10 +24,13 @@ jobs:
       release: ${{ steps.latest.outputs.release }}
       preview: ${{ steps.latest.outputs.preview }}
       code: ${{ steps.latest.outputs.code }}
+      stamp: ${{ steps.latest.outputs.stamp }}
+      candidate: ${{ steps.prepare.outputs.candidate }}
     steps:
       - id: latest
         env:
           GH_TOKEN: ${{ github.token }}
+          REBUILD: ${{ inputs.rebuild }}
         run: |
           set -euo pipefail
           # Epoch-day parity keeps a two-day interval across month boundaries.
@@ -38,43 +46,57 @@ jobs:
           echo "Upstream $tag ($sha)"
           marker="upstream-$id-$sha-$preview"
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > own.json
-          if jq -e --arg m "$marker" 'any(.[]; .draft == false and (.body // "" | contains($m)) and any(.assets[]; .state=="uploaded" and (.name|endswith("-arm64-v8a.apk"))))' own.json; then
-            if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then exit 0; fi
+          echo "target=$sha" >> "$GITHUB_OUTPUT"
+          echo "stamp=$(date +%s)" >> "$GITHUB_OUTPUT"
+          base=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/focus-base?ref=$GITHUB_SHA" --jq .content | base64 -d)
+          if [[ "$base" == "$sha" && "$REBUILD" != true ]] && jq -e --arg m "$marker" 'any(.[]; .draft == false and (.body // "" | contains($m)) and any(.assets[]; .state=="uploaded" and (.name|endswith("-arm64-v8a.apk"))))' own.json; then
+            echo "Already integrated and published. Skipping build and release."
+            exit 0
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "release=$id" >> "$GITHUB_OUTPUT"
           echo "preview=$preview" >> "$GITHUB_OUTPUT"
           echo "code=$((10000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/checkout@v6
+        if: steps.latest.outputs.target != ''
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare and verify candidate
+        id: prepare
+        if: steps.latest.outputs.target != ''
+        env:
+          TARGET: ${{ steps.latest.outputs.target }}
+          STAMP: ${{ steps.latest.outputs.stamp }}
+        run: |
+          cp .github/focus-sync.sh "$RUNNER_TEMP/sync.sh"
+          bash "$RUNNER_TEMP/sync.sh"
+
   build:
     needs: check
-    if: needs.check.outputs.sha != ''
+    if: needs.check.outputs.sha != '' && needs.check.outputs.candidate != ''
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     runs-on: ubuntu-latest
     timeout-minutes: 100
     env:
       TARGET: ${{ needs.check.outputs.sha }}
+      STAMP: ${{ needs.check.outputs.stamp }}
+      CANDIDATE: ${{ needs.check.outputs.candidate }}
       CODE: ${{ needs.check.outputs.code }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Apply fork changes to released source
+      - name: Reproduce checked candidate
         run: |
           set -euo pipefail
-          base=ecf97eec9082ed24f2ca2c8edb49716a9d588f97
-          git diff --binary "$base" "$GITHUB_SHA" -- android lib > "$RUNNER_TEMP/focus.patch"
-          if ! git cat-file -e "$TARGET^{commit}"; then
-            git fetch --no-tags https://github.com/sodaa-l/PiliPlus.git "$TARGET"
-          fi
-          git checkout --detach "$TARGET"
-          git apply --3way "$RUNNER_TEMP/focus.patch"
-          git diff --cached --check
-          test -f lib/utils/focus_policy.dart
-          grep -q 'FocusPolicy.active.value' lib/pages/main/view.dart
-          grep -q 'HomeTabType.hot' lib/pages/home/controller.dart
-          grep -q 'HIT-ArcReactor/PiliFocus/releases' lib/http/api.dart
-          git diff --cached --name-only -- '*.dart' > "$RUNNER_TEMP/files"
+          cp .github/focus-sync.sh "$RUNNER_TEMP/sync.sh"
+          bash "$RUNNER_TEMP/sync.sh"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          git diff --name-only -z --diff-filter=ACMR "$TARGET" HEAD -- '*.dart' > "$RUNNER_TEMP/files"
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
@@ -92,17 +114,18 @@ jobs:
       - name: Check Dart and stamp release
         run: |
           set -euo pipefail
-          xargs dart format --output=none < "$RUNNER_TEMP/files"
+          xargs -0 -r dart format --output=none < "$RUNNER_TEMP/files"
           version=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)
           test -n "$version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          jq -n --arg v "$version" --argjson c "$CODE" --arg h "$GITHUB_SHA" --argjson t "$(date +%s)" \
+          jq -n --arg v "$version" --argjson c "$CODE" --arg h "$CANDIDATE" --argjson t "$(date +%s)" \
             '{"pili.name":$v,"pili.code":$c,"pili.hash":$h,"pili.time":$t}' > pili_release.json
       - name: Build ARM64 only
         run: |
           flutter build apk --release --no-pub --target-platform android-arm64 --split-per-abi \
             --build-number="$CODE" --build-name="$VERSION" --dart-define-from-file=pili_release.json
       - uses: actions/upload-artifact@v4
+        id: upload
         with:
           name: arm64-${{ github.run_attempt }}
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -117,14 +140,28 @@ jobs:
     env:
       CODE: ${{ needs.check.outputs.code }}
       TARGET: ${{ needs.check.outputs.sha }}
+      STAMP: ${{ needs.check.outputs.stamp }}
+      CANDIDATE: ${{ needs.check.outputs.candidate }}
       RELEASE_ID: ${{ needs.check.outputs.release }}
       PREVIEW: ${{ needs.check.outputs.preview }}
     steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Independently verify the commit before signing
+        run: |
+          set -euo pipefail
+          cp .github/focus-sync.sh "$RUNNER_TEMP/sync.sh"
+          bash "$RUNNER_TEMP/sync.sh"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
       - uses: actions/download-artifact@v5
         with:
-          pattern: arm64-*
+          artifact-ids: ${{ needs.build.outputs.artifact }}
           merge-multiple: true
+          path: ${{ runner.temp }}/package
       - name: Check identity and architecture
+        working-directory: ${{ runner.temp }}/package
         run: |
           set -euo pipefail
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
@@ -134,6 +171,7 @@ jobs:
           grep -F "package: name='com.hitarcreactor.pilifocus' versionCode='$CODE'" manifest.txt
           test "$(unzip -Z1 "$apk" | awk -F/ '/^lib\/.*\.so$/ {print $2}' | sort -u)" = arm64-v8a
       - name: Sign and verify
+        working-directory: ${{ runner.temp }}/package
         env:
           KEY: ${{ secrets.PILIFOCUS_KEYSTORE }}
         run: |
@@ -148,13 +186,17 @@ jobs:
           apksigner verify --print-certs "$out"
           sha256sum "$out" > checksum.txt
       - name: Publish to fork
+        working-directory: ${{ runner.temp }}/package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo=HIT-ArcReactor/PiliFocus
           test "$GITHUB_REPOSITORY" = "$repo"
-          test "$(gh api "repos/$repo/commits/apk-pipeline" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$repo" --jq .default_branch)" = apk-pipeline
+          remote=$(gh api "repos/$repo/commits/apk-pipeline" --jq .sha)
+          [[ "$remote" == "$GITHUB_SHA" || "$remote" == "$CANDIDATE" ]]
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$CANDIDATE"
           gh api "repos/$repo/releases" > own.json
           jq -e --argjson c "$CODE" 'all(.[] | .tag_name | select(test("^focus-[0-9]+$")); (split("-")[1]|tonumber) < $c)' own.json
           echo 'Android arm64-v8a · 每日 09:00–21:00 专注模式（设备本地时间）' > notes
@@ -163,4 +205,10 @@ jobs:
           echo >> notes
           echo "SHA-256 $(cat checksum.txt)" >> notes
           echo "<!-- upstream-$RELEASE_ID-$TARGET-$PREVIEW -->" >> notes
-          gh release create "focus-$CODE" "PiliFocus-$CODE-arm64-v8a.apk" -R "$repo" --target "$GITHUB_SHA" --title "PiliFocus $CODE · arm64-v8a" --notes-file notes --prerelease="$PREVIEW"
+          # A normal fast-forward rejects concurrent changes. Never force push.
+          if [[ "$remote" != "$CANDIDATE" ]]; then
+            git -C "$GITHUB_WORKSPACE" -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+              push "https://github.com/$repo.git" "$CANDIDATE:refs/heads/apk-pipeline"
+          fi
+          test "$(gh api "repos/$repo/commits/apk-pipeline" --jq .sha)" = "$CANDIDATE"
+          gh release create "focus-$CODE" "PiliFocus-$CODE-arm64-v8a.apk" -R "$repo" --target "$CANDIDATE" --title "PiliFocus $CODE · arm64-v8a" --notes-file notes --prerelease="$PREVIEW"
