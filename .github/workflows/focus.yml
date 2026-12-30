@@ -114,6 +114,7 @@ jobs:
       - name: Check Dart and stamp release
         run: |
           set -euo pipefail
+          dart test/focus_schedule_check.dart
           xargs -0 -r dart format --output=none < "$RUNNER_TEMP/files"
           version=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)
           test -n "$version"
@@ -199,7 +200,7 @@ jobs:
           test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$CANDIDATE"
           gh api "repos/$repo/releases" > own.json
           jq -e --argjson c "$CODE" 'all(.[] | .tag_name | select(test("^focus-[0-9]+$")); (split("-")[1]|tonumber) < $c)' own.json
-          echo 'Android arm64-v8a · 每日 09:00–21:00 专注模式（设备本地时间）' > notes
+          echo 'Android arm64-v8a · 每日 00:30–21:30 专注模式（设备本地时间）' > notes
           echo >> notes
           echo "上游源码 https://github.com/sodaa-l/PiliPlus/commit/$TARGET" >> notes
           echo >> notes

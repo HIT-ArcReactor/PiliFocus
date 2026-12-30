@@ -180,6 +180,7 @@ void main() async {
     await MyApp.initPlatformState();
   }
 
+  FocusPolicy.start();
   if (Pref.enableLog) {
     // 异常捕获 logo记录
     final customParameters = {
@@ -200,7 +201,6 @@ void main() async {
       customParameters: customParameters,
     );
   } else {
-    FocusPolicy.start();
     runApp(const MyApp());
   }
 

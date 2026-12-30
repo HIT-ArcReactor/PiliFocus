@@ -46,7 +46,19 @@ fi
 # Inspect tracked content only, without running any code from the release.
 require() { git grep -Fq -e "$2" HEAD -- "$1" || { echo "Missing customization in $1" >&2; exit 1; }; }
 require lib/main.dart 'FocusPolicy.start()'
-require lib/utils/focus_policy.dart 'time.hour >= 9 && time.hour < 21'
+require lib/utils/focus_schedule.dart 'minute >= 30 && minute < 21 * 60 + 30'
+require lib/utils/focus_policy.dart '_schedule.takeRestart('
+require lib/utils/focus_policy.dart "invokeMethod<bool>('restart')"
+require android/app/src/main/AndroidManifest.xml 'android:name=".FocusRestartActivity"'
+for key in showHotRcmd showRelatedVideo navBarSort tabBarSort; do
+  require lib/utils/storage.dart "remove(SettingBoxKey.$key)"
+done
+if git grep -E '显示热门推荐|showHotRcmd|_buildEntranceItem' HEAD -- \
+  lib/pages/setting/models/extra_settings.dart lib/pages/hot/view.dart lib/utils/storage_pref.dart; then
+  echo 'Hot recommendations were reintroduced.' >&2
+  exit 1
+fi
+awk '/FocusPolicy.start\(\)/ {started=1} /if \(Pref.enableLog\)/ {exit !started}' lib/main.dart
 require lib/utils/focus_policy.dart 'allowSearch = false.obs'
 require lib/utils/focus_policy.dart '!active.value || allowSearch.value'
 require lib/pages/main/view.dart 'if (FocusPolicy.active.value)'

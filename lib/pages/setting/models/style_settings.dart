@@ -53,7 +53,7 @@ import 'package:path/path.dart' as path;
 List<SettingsModel> get styleSettings => [
   NormalModel(
     title: '专注时段允许视频搜索',
-    subtitle: '每天 09:00–21:00 生效，仅限本次运行。重新启动后自动关闭。',
+    subtitle: '每天 00:30–21:30 生效，仅限本次运行。重新启动后自动关闭。',
     leading: const Icon(Icons.search),
     onTap: (_, _) => FocusPolicy.allowSearch.toggle(),
     getTrailing: (_) => Obx(() => Switch(

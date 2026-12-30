@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/accounts/account_type_adapter.dart';
 import 'package:PiliPlus/utils/accounts/cookie_jar_adapter.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/set_int_adapter.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:hive_ce/hive.dart';
@@ -90,8 +91,13 @@ abstract final class GStorage {
   static Future<List<void>> importAllJsonSettings(
     Map<String, dynamic> map,
   ) {
+    final settings = Map<String, dynamic>.from(map[setting.name] as Map)
+      ..remove(SettingBoxKey.showHotRcmd)
+      ..remove(SettingBoxKey.showRelatedVideo)
+      ..remove(SettingBoxKey.navBarSort)
+      ..remove(SettingBoxKey.tabBarSort);
     return Future.wait([
-      setting.clear().then((_) => setting.putAll(map[setting.name])),
+      setting.clear().then((_) => setting.putAll(settings)),
       video.clear().then((_) => video.putAll(map[video.name])),
     ]);
   }
@@ -120,6 +126,17 @@ abstract final class GStorage {
       ?reply?.compact(),
     ]);
   }
+
+  static Future<List<void>> flushForRestart() => Future.wait([
+    userInfo.flush(),
+    historyWord.flush(),
+    localCache.flush(),
+    setting.flush(),
+    video.flush(),
+    Accounts.account.flush(),
+    watchProgress.flush(),
+    ?reply?.flush(),
+  ]);
 
   static Future<List<void>> close() {
     return Future.wait([
